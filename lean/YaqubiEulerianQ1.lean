@@ -1765,3 +1765,748 @@ theorem chord_cycle_clique {n : Nat} (G : SimpleGraph n) {m : Nat}
       have hedge := hcl2 a2 b2 hne
       rw [ha2, hb2] at hedge
       exact hedge
+
+/-! ## Single Universal Nested Coordinate Family (All Complex / Arbitrary-Field `t₀ ∉ {0, 1, -1}`) -/
+
+/-- Candidate coordinate for vertex `u_i` with bit `b ∈ {false, true}` in the
+single universal nested coordinate family (`r ≥ 3`). Together with `pos(z) = 0`,
+these `2r + 1` values form a bijection onto `{0, 1, ..., 2r}`. -/
+def nestPosVal (r : Nat) (i : Fin r) (b : Bool) : Nat :=
+  if i.val = 0 then
+    (if b then r + 1 else 2)
+  else if i.val + 1 = r then
+    (if b then r + 2 else 1)
+  else
+    (if b then 2 * r + 1 - i.val else i.val + 2)
+
+/-- Coordinate of `u_i` under bit vector `eps : Fin r -> Bool` in the nested family. -/
+def nestPos (r : Nat) (eps : Fin r -> Bool) (i : Fin r) : Nat :=
+  nestPosVal r i (eps i)
+
+theorem nestPosVal_eq_zero {r : Nat} (i : Fin r) (b : Bool) (h0 : i.val = 0) :
+    nestPosVal r i b = (if b then r + 1 else 2) := by
+  unfold nestPosVal
+  simp [h0]
+
+theorem nestPosVal_eq_last {r : Nat} (i : Fin r) (b : Bool)
+    (h0 : i.val = 0 -> False) (hl : i.val + 1 = r) :
+    nestPosVal r i b = (if b then r + 2 else 1) := by
+  have h0' : ¬ (i.val = 0) := fun h => h0 h
+  unfold nestPosVal
+  simp [h0', hl]
+
+theorem nestPosVal_eq_mid {r : Nat} (i : Fin r) (b : Bool)
+    (h0 : i.val = 0 -> False) (hl : i.val + 1 = r -> False) :
+    nestPosVal r i b = (if b then 2 * r + 1 - i.val else i.val + 2) := by
+  have h0' : ¬ (i.val = 0) := fun h => h0 h
+  have hl' : ¬ (i.val + 1 = r) := fun h => hl h
+  unfold nestPosVal
+  simp [h0', hl']
+
+theorem nestPosVal_pos {r : Nat} (hr : 3 <= r) (i : Fin r) (b : Bool) :
+    1 <= nestPosVal r i b := by
+  have hi := i.isLt
+  unfold nestPosVal
+  split
+  · split <;> omega
+  · split
+    · split <;> omega
+    · split <;> omega
+
+theorem nestPosVal_le {r : Nat} (hr : 3 <= r) (i : Fin r) (b : Bool) :
+    nestPosVal r i b <= 2 * r := by
+  have hi := i.isLt
+  unfold nestPosVal
+  split
+  · split <;> omega
+  · split
+    · split <;> omega
+    · split <;> omega
+
+/-- All `2r` candidate values of `nestPosVal` are pairwise distinct for `r ≥ 3`. -/
+theorem nestPosVal_injective {r : Nat} (hr : 3 <= r)
+    {i j : Fin r} {b c : Bool}
+    (heq : nestPosVal r i b = nestPosVal r j c) : i = j ∧ b = c := by
+  have hi := i.isLt
+  have hj := j.isLt
+  by_cases hi0 : i.val = 0
+  · rw [nestPosVal_eq_zero i b hi0] at heq
+    by_cases hj0 : j.val = 0
+    · rw [nestPosVal_eq_zero j c hj0] at heq
+      cases b <;> cases c <;> simp at heq
+      · exact ⟨Fin.ext (by omega), rfl⟩
+      · omega
+      · omega
+      · exact ⟨Fin.ext (by omega), rfl⟩
+    · by_cases hjl : j.val + 1 = r
+      · rw [nestPosVal_eq_last j c (fun h => hj0 h) hjl] at heq
+        cases b <;> cases c <;> simp at heq <;> omega
+      · rw [nestPosVal_eq_mid j c (fun h => hj0 h) (fun h => hjl h)] at heq
+        cases b <;> cases c <;> simp at heq <;> omega
+  · by_cases hil : i.val + 1 = r
+    · rw [nestPosVal_eq_last i b (fun h => hi0 h) hil] at heq
+      by_cases hj0 : j.val = 0
+      · rw [nestPosVal_eq_zero j c hj0] at heq
+        cases b <;> cases c <;> simp at heq <;> omega
+      · by_cases hjl : j.val + 1 = r
+        · rw [nestPosVal_eq_last j c (fun h => hj0 h) hjl] at heq
+          cases b <;> cases c <;> simp at heq <;>
+            first | exact ⟨Fin.ext (by omega), rfl⟩ | omega
+        · rw [nestPosVal_eq_mid j c (fun h => hj0 h) (fun h => hjl h)] at heq
+          cases b <;> cases c <;> simp at heq <;> omega
+    · rw [nestPosVal_eq_mid i b (fun h => hi0 h) (fun h => hil h)] at heq
+      by_cases hj0 : j.val = 0
+      · rw [nestPosVal_eq_zero j c hj0] at heq
+        cases b <;> cases c <;> simp at heq <;> omega
+      · by_cases hjl : j.val + 1 = r
+        · rw [nestPosVal_eq_last j c (fun h => hj0 h) hjl] at heq
+          cases b <;> cases c <;> simp at heq <;> omega
+        · rw [nestPosVal_eq_mid j c (fun h => hj0 h) (fun h => hjl h)] at heq
+          cases b <;> cases c <;> simp at heq
+          · exact ⟨Fin.ext (by omega), rfl⟩
+          · omega
+          · omega
+          · exact ⟨Fin.ext (by omega), rfl⟩
+
+/-- Surjectivity onto `{1, ..., 2r}`: together with `z ↦ 0`, the `2r + 1`
+coordinates of the nested family form a bijection onto `{0, 1, ..., 2r}`. -/
+theorem nestPosVal_surjective {r : Nat} (hr : 3 <= r) (v : Nat)
+    (hv1 : 1 <= v) (hv2 : v <= 2 * r) :
+    ∃ (i : Fin r) (b : Bool), nestPosVal r i b = v := by
+  by_cases h1 : v = 1
+  · refine ⟨⟨r - 1, by omega⟩, false, ?_⟩
+    rw [nestPosVal_eq_last ⟨r - 1, by omega⟩ false (by simp; omega) (by simp; omega)]
+    simp [h1]
+  · by_cases h2 : v = 2
+    · refine ⟨⟨0, by omega⟩, false, ?_⟩
+      rw [nestPosVal_eq_zero ⟨0, by omega⟩ false rfl]
+      simp [h2]
+    · by_cases hlow : v <= r
+      · refine ⟨⟨v - 2, by omega⟩, false, ?_⟩
+        rw [nestPosVal_eq_mid ⟨v - 2, by omega⟩ false (by simp; omega) (by simp; omega)]
+        simp; omega
+      · by_cases hr1 : v = r + 1
+        · refine ⟨⟨0, by omega⟩, true, ?_⟩
+          rw [nestPosVal_eq_zero ⟨0, by omega⟩ true rfl]
+          simp [hr1]
+        · by_cases hr2 : v = r + 2
+          · refine ⟨⟨r - 1, by omega⟩, true, ?_⟩
+            rw [nestPosVal_eq_last ⟨r - 1, by omega⟩ true (by simp; omega) (by simp; omega)]
+            simp [hr2]
+          · refine ⟨⟨2 * r + 1 - v, by omega⟩, true, ?_⟩
+            rw [nestPosVal_eq_mid ⟨2 * r + 1 - v, by omega⟩ true
+                (by simp; omega) (by simp; omega)]
+            simp; omega
+
+/-- For every `r ≥ 3` and `eps : Fin r -> Bool`, `0` and all `nestPos r eps i`
+are pairwise distinct. -/
+theorem nestPos_and_zero_pairwise_distinct {r : Nat} (hr : 3 <= r) (eps : Fin r -> Bool) :
+    (forall i : Fin r, nestPos r eps i ≠ 0) ∧
+    (forall i j : Fin r, i ≠ j -> nestPos r eps i ≠ nestPos r eps j) := by
+  constructor
+  · intro i h0
+    have hpos := nestPosVal_pos hr i (eps i)
+    unfold nestPos at h0
+    omega
+  · intro i j hij heq
+    have hpair := nestPosVal_injective hr heq
+    exact hij hpair.1
+
+/-! ### Exact ascent indicators for the nested coordinate family -/
+
+/-- Edge `z -> u_0`: `0 < nestPos(u_0)` always holds. -/
+theorem nest_asc_init {r : Nat} (hr : 3 <= r) (eps : Fin r -> Bool) (i : Fin r) :
+    0 < nestPos r eps i := by
+  have hpos := nestPosVal_pos hr i (eps i)
+  unfold nestPos
+  omega
+
+/-- Edge `u_0 -> u_1`: ascent iff `¬ (eps_0 = true ∧ eps_1 = false)`. -/
+theorem nest_asc_first {r : Nat} (hr : 3 <= r) (eps : Fin r -> Bool)
+    (i j : Fin r) (hi0 : i.val = 0) (hj1 : j.val = 1) :
+    nestPos r eps i < nestPos r eps j ↔ ¬ (eps i = true ∧ eps j = false) := by
+  unfold nestPos
+  rw [nestPosVal_eq_zero i (eps i) hi0,
+      nestPosVal_eq_mid j (eps j) (by omega) (by omega)]
+  simp only [hj1]
+  cases eps i <;> cases eps j <;> simp <;> omega
+
+/-- Interior nested edges `u_i -> u_{i+1}` (`1 ≤ i ≤ r - 3`): ascent iff `eps_i = false`. -/
+theorem nest_asc_mid {r : Nat} (hr : 3 <= r) (eps : Fin r -> Bool)
+    (i j : Fin r) (hi0 : i.val = 0 -> False) (hij : j.val = i.val + 1)
+    (hjlt : j.val + 1 < r) :
+    nestPos r eps i < nestPos r eps j ↔ eps i = false := by
+  unfold nestPos
+  rw [nestPosVal_eq_mid i (eps i) hi0 (by omega),
+      nestPosVal_eq_mid j (eps j) (by omega) (by omega)]
+  cases eps i <;> cases eps j <;> simp [hij] <;> omega
+
+/-- Penultimate edge `u_{r-2} -> u_{r-1}`: ascent iff `eps_{r-2} = false ∧ eps_{r-1} = true`. -/
+theorem nest_asc_penult {r : Nat} (hr : 3 <= r) (eps : Fin r -> Bool)
+    (i j : Fin r) (hi0 : i.val = 0 -> False) (hij : j.val = i.val + 1)
+    (hjlast : j.val + 1 = r) :
+    nestPos r eps i < nestPos r eps j ↔ (eps i = false ∧ eps j = true) := by
+  unfold nestPos
+  rw [nestPosVal_eq_mid i (eps i) hi0 (by omega),
+      nestPosVal_eq_last j (eps j) (by omega) hjlast]
+  have hival : i.val = r - 2 := by omega
+  cases eps i <;> cases eps j <;> simp [hival] <;> omega
+
+/-- Final edge `u_{r-1} -> z`: never an ascent since `nestPos ≥ 1 > 0`. -/
+theorem nest_asc_final {r : Nat} (_hr : 3 <= r) (eps : Fin r -> Bool) (j : Fin r) :
+    ¬ (nestPos r eps j < 0) := by
+  omega
+
+/-! ### Rank-1 nested transfer matrix `M_3` and its exact powers -/
+
+def scaleMat {R : Type} [CommRing R] (c : R) (A : Mat2 R) : Mat2 R :=
+  { a00 := c * A.a00, a01 := c * A.a01, a10 := c * A.a10, a11 := c * A.a11 }
+
+/-- Initial transition matrix `M_1 = [[t, -t], [1, -t]]` on `u_0 -> u_1`. -/
+def nestM1 {R : Type} [CommRing R] (t : R) : Mat2 R :=
+  { a00 := t, a01 := -t, a10 := 1, a11 := -t }
+
+/-- Rank-1 nested transition matrix `M_3 = [[t, -t], [1, -1]]` on `u_i -> u_{i+1}`. -/
+def nestM3 {R : Type} [CommRing R] (t : R) : Mat2 R :=
+  { a00 := t, a01 := -t, a10 := 1, a11 := -1 }
+
+/-- Initial row vector `v_0 = (t, -t)` for `z -> u_0`. -/
+def nestV0 {R : Type} [CommRing R] (t : R) : R × R := (t, -t)
+
+/-- Terminal column vector `w = (1 - t, 0)^T` for `u_{r-2} -> u_{r-1} -> z`. -/
+def nestW {R : Type} [CommRing R] (t : R) : R × R := (1 - t, 0)
+
+theorem scaleMat_one {R : Type} [CommRing R] (A : Mat2 R) :
+    scaleMat (1 : R) A = A := by
+  apply Mat2.ext' <;> simp [scaleMat] <;> grind
+
+theorem scaleMat_mul_left {R : Type} [CommRing R] (c : R) (A B : Mat2 R) :
+    Mat2.mul (scaleMat c A) B = scaleMat c (Mat2.mul A B) := by
+  apply Mat2.ext' <;> simp [scaleMat, Mat2.mul] <;> grind
+
+theorem scaleMat_scaleMat {R : Type} [CommRing R] (c d : R) (A : Mat2 R) :
+    scaleMat c (scaleMat d A) = scaleMat (c * d) A := by
+  apply Mat2.ext' <;> simp [scaleMat] <;> grind
+
+/-- Exact rank-1 square identity: `M_3^2 = (t - 1) M_3`. -/
+theorem nestM3_sq {R : Type} [CommRing R] (t : R) :
+    Mat2.mul (nestM3 t) (nestM3 t) = scaleMat (t - 1) (nestM3 t) := by
+  apply Mat2.ext' <;> simp [Mat2.mul, scaleMat, nestM3] <;> grind
+
+/-- Exact inductive closed form: `M_3^(k + 1) = (t - 1)^k M_3` for all `k : Nat`. -/
+theorem nestM3_pow_succ {R : Type} [CommRing R] (t : R) (k : Nat) :
+    Mat2.pow (nestM3 t) (k + 1) = scaleMat ((t - 1) ^ k) (nestM3 t) := by
+  induction k with
+  | zero =>
+      rw [pow_succ_mat, pow_zero_mat, one_mul, Semiring.pow_zero, scaleMat_one]
+  | succ k ih =>
+      rw [pow_succ_mat, ih, scaleMat_mul_left, nestM3_sq, scaleMat_scaleMat,
+          Semiring.pow_succ]
+
+/-- Equivalent form: `M_3^k = (t - 1)^(k - 1) M_3` for all `k ≥ 1`. -/
+theorem nestM3_pow {R : Type} [CommRing R] (t : R) (k : Nat) (hk : 1 <= k) :
+    Mat2.pow (nestM3 t) k = scaleMat ((t - 1) ^ (k - 1)) (nestM3 t) := by
+  obtain ⟨m, rfl⟩ : ∃ m, k = m + 1 := ⟨k - 1, by omega⟩
+  simpa using nestM3_pow_succ t m
+
+/-- Initial collapse: `v_0 M_1 = (t(t - 1), 0)`. -/
+theorem nestV0_mul_M1 {R : Type} [CommRing R] (t : R) :
+    rowMul (nestV0 t) (nestM1 t) = (t * (t - 1), 0) := by
+  apply Prod.ext <;> simp [rowMul, nestV0, nestM1] <;> grind
+
+/-! ### Combinatorial alternating sums `nestF` and `nestS` and their exact closed forms -/
+
+def nestFirstAsc (a b : Bool) : Nat := if (a = true ∧ b = false) then 0 else 1
+def nestMidAsc (a : Bool) : Nat := if a = false then 1 else 0
+def nestTermAsc (a b : Bool) : Nat := if (a = false ∧ b = true) then 1 else 0
+
+/-- Prefix ascent count along `z -> u_0 -> ... -> u_{n-1}` in the nested family. -/
+def nestPrefixExp : (n : Nat) -> (Fin n -> Bool) -> Nat
+  | 0, _ => 0
+  | 1, _ => 1
+  | 2, g => 1 + nestFirstAsc (g ⟨0, by omega⟩) (g ⟨1, by omega⟩)
+  | m + 3, g =>
+      nestPrefixExp (m + 2) (fun i : Fin (m + 2) => g (Fin.castSucc i)) +
+      nestMidAsc (g (Fin.castSucc (Fin.last (m + 1))))
+
+theorem nestPrefixExp_snoc_one (g : Fin 1 -> Bool) (b : Bool) :
+    nestPrefixExp 2 (snoc g b) =
+      nestPrefixExp 1 g + nestFirstAsc (g (Fin.last 0)) b := by
+  simp [nestPrefixExp, snoc, Fin.last]
+
+theorem nestPrefixExp_snoc_ge2 (n : Nat) (g : Fin (n + 2) -> Bool) (b : Bool) :
+    nestPrefixExp (n + 3) (snoc g b) =
+      nestPrefixExp (n + 2) g + nestMidAsc (g (Fin.last (n + 1))) := by
+  rw [show nestPrefixExp (n + 3) (snoc g b) =
+      nestPrefixExp (n + 2) (fun i : Fin (n + 2) => snoc g b (Fin.castSucc i)) +
+      nestMidAsc (snoc g b (Fin.castSucc (Fin.last (n + 1)))) from rfl]
+  have hprefix : (fun i : Fin (n + 2) => snoc g b (Fin.castSucc i)) = g := by
+    funext i
+    exact snoc_castSucc g b i
+  rw [hprefix, snoc_castSucc]
+
+def nestPrefWeight (R : Type) [CommRing R] (t : R) (n : Nat) (b : Bool)
+    (g : Fin n -> Bool) : R :=
+  t ^ nestPrefixExp (n + 1) (snoc g b)
+
+theorem nestPrefWeight_snoc_zero (R : Type) [CommRing R] (t : R) (b a : Bool)
+    (g : Fin 0 -> Bool) :
+    nestPrefWeight R t 1 b (snoc g a) =
+      nestPrefWeight R t 0 a g * t ^ nestFirstAsc a b := by
+  unfold nestPrefWeight
+  have hlast : (snoc g a) (Fin.last 0) = a := snoc_last g a
+  rw [nestPrefixExp_snoc_one (snoc g a) b, hlast, Semiring.pow_add]
+
+theorem nestPrefWeight_snoc_succ (R : Type) [CommRing R] (t : R) (n : Nat) (b a : Bool)
+    (g : Fin (n + 1) -> Bool) :
+    nestPrefWeight R t (n + 2) b (snoc g a) =
+      nestPrefWeight R t (n + 1) a g * t ^ nestMidAsc a := by
+  unfold nestPrefWeight
+  have hlast : (snoc g a) (Fin.last (n + 1)) = a := snoc_last g a
+  rw [nestPrefixExp_snoc_ge2 n (snoc g a) b, hlast, Semiring.pow_add]
+
+/-- Prefix transfer vector for the nested coordinate family. -/
+def nestPvec (R : Type) [CommRing R] (t : R) : Nat -> Bool -> R
+  | 0, b => bitSign R b * t
+  | 1, b =>
+      nestPvec R t 0 false * (bitSign R b * t ^ nestFirstAsc false b) +
+      nestPvec R t 0 true * (bitSign R b * t ^ nestFirstAsc true b)
+  | n + 2, b =>
+      nestPvec R t (n + 1) false * (bitSign R b * t ^ nestMidAsc false) +
+      nestPvec R t (n + 1) true * (bitSign R b * t ^ nestMidAsc true)
+
+theorem nestPvec_eq_explicit (R : Type) [CommRing R] (t : R) (n : Nat) (b : Bool) :
+    nestPvec R t n b =
+      bitSign R b * altSum R n (fun g => nestPrefWeight R t n b g) := by
+  induction n generalizing b with
+  | zero =>
+      simp [nestPvec, altSum, nestPrefWeight, nestPrefixExp,
+        Semiring.pow_succ, Semiring.pow_zero, Semiring.one_mul]
+  | succ n ih =>
+      cases n with
+      | zero =>
+          unfold nestPvec
+          rw [ih false, ih true]
+          have hAlt :
+              altSum R 1 (fun g => nestPrefWeight R t 1 b g) =
+                (altSum R 0 (fun g => nestPrefWeight R t 0 false g)) * t ^ nestFirstAsc false b -
+                (altSum R 0 (fun g => nestPrefWeight R t 0 true g)) * t ^ nestFirstAsc true b := by
+            rw [show altSum R 1 (fun g => nestPrefWeight R t 1 b g) =
+                altSum R 0 (fun g' => nestPrefWeight R t 1 b (snoc g' false) -
+                  nestPrefWeight R t 1 b (snoc g' true)) from rfl]
+            have h : (fun g' : Fin 0 -> Bool =>
+                nestPrefWeight R t 1 b (snoc g' false) -
+                nestPrefWeight R t 1 b (snoc g' true)) =
+                (fun g' => nestPrefWeight R t 0 false g' * t ^ nestFirstAsc false b -
+                  nestPrefWeight R t 0 true g' * t ^ nestFirstAsc true b) := by
+              funext g'
+              rw [nestPrefWeight_snoc_zero, nestPrefWeight_snoc_zero]
+            rw [h, altSum_sub, altSum_mul_right, altSum_mul_right]
+          rw [hAlt]
+          simp only [bitSign_false, bitSign_true]
+          grind
+      | succ m =>
+          unfold nestPvec
+          rw [ih false, ih true]
+          have hAlt :
+              altSum R (m + 2) (fun g => nestPrefWeight R t (m + 2) b g) =
+                (altSum R (m + 1) (fun g => nestPrefWeight R t (m + 1) false g)) * t ^ nestMidAsc false -
+                (altSum R (m + 1) (fun g => nestPrefWeight R t (m + 1) true g)) * t ^ nestMidAsc true := by
+            rw [show altSum R (m + 2) (fun g => nestPrefWeight R t (m + 2) b g) =
+                altSum R (m + 1) (fun g' => nestPrefWeight R t (m + 2) b (snoc g' false) -
+                  nestPrefWeight R t (m + 2) b (snoc g' true)) from rfl]
+            have h : (fun g' : Fin (m + 1) -> Bool =>
+                nestPrefWeight R t (m + 2) b (snoc g' false) -
+                nestPrefWeight R t (m + 2) b (snoc g' true)) =
+                (fun g' => nestPrefWeight R t (m + 1) false g' * t ^ nestMidAsc false -
+                  nestPrefWeight R t (m + 1) true g' * t ^ nestMidAsc true) := by
+              funext g'
+              rw [nestPrefWeight_snoc_succ, nestPrefWeight_snoc_succ]
+            rw [h, altSum_sub, altSum_mul_right, altSum_mul_right]
+          rw [hAlt]
+          simp only [bitSign_false, bitSign_true]
+          grind
+
+theorem nestPvec_vec_zero (R : Type) [CommRing R] (t : R) :
+    vecOfFun (nestPvec R t 0) = nestV0 t := by
+  apply Prod.ext <;> simp [vecOfFun, nestPvec, nestV0, bitSign] <;> grind
+
+theorem nestPvec_vec_one (R : Type) [CommRing R] (t : R) :
+    vecOfFun (nestPvec R t 1) = rowMul (nestV0 t) (nestM1 t) := by
+  apply Prod.ext <;>
+    simp [vecOfFun, nestPvec, nestV0, rowMul, nestM1, bitSign, nestFirstAsc,
+      Semiring.pow_zero, Semiring.pow_succ] <;> grind
+
+theorem nestPvec_vec_step (R : Type) [CommRing R] (t : R) (s : Nat) :
+    vecOfFun (nestPvec R t (s + 2)) =
+      rowMul (vecOfFun (nestPvec R t (s + 1))) (nestM3 t) := by
+  apply Prod.ext <;>
+    simp [vecOfFun, nestPvec, rowMul, nestM3, bitSign, nestMidAsc,
+      Semiring.pow_zero, Semiring.pow_succ] <;> grind
+
+theorem nestPvec_vec_pow (R : Type) [CommRing R] (t : R) (s : Nat) :
+    vecOfFun (nestPvec R t (s + 1)) =
+      rowMul (rowMul (nestV0 t) (nestM1 t)) (Mat2.pow (nestM3 t) s) := by
+  induction s with
+  | zero =>
+      rw [Mat2.pow, rowMul_one]
+      exact nestPvec_vec_one R t
+  | succ s ih =>
+      rw [nestPvec_vec_step R t s, ih, pow_succ_mat]
+      exact rowMul_mul (rowMul (nestV0 t) (nestM1 t)) (Mat2.pow (nestM3 t) s) (nestM3 t)
+
+/-- Total ascent count along `z -> u_0 -> ... -> u_{r-1} -> z` in the nested family. -/
+def nestCycleExp : (r : Nat) -> (Fin r -> Bool) -> Nat
+  | 0, _ => 0
+  | 1, _ => 0
+  | 2, _ => 0
+  | s + 3, eps =>
+      nestPrefixExp (s + 2) (fun i : Fin (s + 2) => eps (Fin.castSucc i)) +
+      nestTermAsc (eps (Fin.castSucc (Fin.last (s + 1)))) (eps (Fin.last (s + 2)))
+
+/-- `nestF_r(t) = sum_{eps in {0,1}^r} (-1)^|eps| t^{asc(D_C(eps))}` for the nested family. -/
+def nestF (R : Type) [CommRing R] (t : R) (r : Nat) : R :=
+  altSum R r (fun eps => t ^ nestCycleExp r eps)
+
+/-- Complementary dual sum `sum (-1)^|eps| t^{r+1 - asc}` for the nested family. -/
+def nestFdual (R : Type) [CommRing R] (t : R) (r : Nat) : R :=
+  altSum R r (fun eps => t ^ (r + 1 - nestCycleExp r eps))
+
+/-- Full symmetric sum `nestS_r(t) = nestF_r(t) + nestFdual_r(t)`. -/
+def nestS (R : Type) [CommRing R] (t : R) (r : Nat) : R :=
+  nestF R t r + nestFdual R t r
+
+theorem pow_nestCycleExp_snoc_snoc (R : Type) [CommRing R] (t : R) (s : Nat)
+    (g' : Fin (s + 1) -> Bool) (a b : Bool) :
+    t ^ nestCycleExp (s + 3) (snoc (snoc g' a) b) =
+      nestPrefWeight R t (s + 1) a g' * t ^ nestTermAsc a b := by
+  have hcyc : nestCycleExp (s + 3) (snoc (snoc g' a) b) =
+      nestPrefixExp (s + 2) (snoc g' a) + nestTermAsc a b := by
+    rw [show nestCycleExp (s + 3) (snoc (snoc g' a) b) =
+        nestPrefixExp (s + 2) (fun i : Fin (s + 2) => snoc (snoc g' a) b (Fin.castSucc i)) +
+        nestTermAsc (snoc (snoc g' a) b (Fin.castSucc (Fin.last (s + 1))))
+          (snoc (snoc g' a) b (Fin.last (s + 2))) from rfl]
+    have hop : (fun i : Fin (s + 2) => snoc (snoc g' a) b (Fin.castSucc i)) = snoc g' a := by
+      funext i
+      exact snoc_castSucc (snoc g' a) b i
+    rw [hop, snoc_castSucc, snoc_last, snoc_last]
+  rw [hcyc, Semiring.pow_add]
+  unfold nestPrefWeight
+  rfl
+
+theorem nestF_eq_contract_s (R : Type) [CommRing R] (t : R) (s : Nat) :
+    nestF R t (s + 3) =
+      nestPvec R t (s + 1) false *
+        (t ^ nestTermAsc false false - t ^ nestTermAsc false true) +
+      nestPvec R t (s + 1) true *
+        (t ^ nestTermAsc true false - t ^ nestTermAsc true true) := by
+  let bf : R := t ^ nestTermAsc false false - t ^ nestTermAsc false true
+  let bt : R := t ^ nestTermAsc true false - t ^ nestTermAsc true true
+  let Af : R := altSum R (s + 1) (fun g => nestPrefWeight R t (s + 1) false g)
+  let At : R := altSum R (s + 1) (fun g => nestPrefWeight R t (s + 1) true g)
+  have hstep : nestF R t (s + 3) =
+      altSum R (s + 1) (fun g' : Fin (s + 1) -> Bool =>
+        (nestPrefWeight R t (s + 1) false g' * bf) -
+        (nestPrefWeight R t (s + 1) true g' * bt)) := by
+    unfold nestF
+    rw [show altSum R (s + 3) (fun eps => t ^ nestCycleExp (s + 3) eps) =
+        altSum R (s + 1) (fun g' : Fin (s + 1) -> Bool =>
+          (t ^ nestCycleExp (s + 3) (snoc (snoc g' false) false) -
+           t ^ nestCycleExp (s + 3) (snoc (snoc g' false) true)) -
+          (t ^ nestCycleExp (s + 3) (snoc (snoc g' true) false) -
+           t ^ nestCycleExp (s + 3) (snoc (snoc g' true) true))) from rfl]
+    apply altSum_congr
+    intro g'
+    rw [pow_nestCycleExp_snoc_snoc, pow_nestCycleExp_snoc_snoc,
+        pow_nestCycleExp_snoc_snoc, pow_nestCycleExp_snoc_snoc]
+    simp only [bf, bt]
+    grind
+  rw [hstep]
+  have hlin : altSum R (s + 1) (fun g' : Fin (s + 1) -> Bool =>
+        (nestPrefWeight R t (s + 1) false g' * bf) -
+        (nestPrefWeight R t (s + 1) true g' * bt)) = Af * bf - At * bt := by
+    rw [altSum_sub, altSum_mul_right, altSum_mul_right]
+  rw [hlin]
+  have hPf : nestPvec R t (s + 1) false = Af := by
+    rw [nestPvec_eq_explicit R t (s + 1) false]
+    simp [Af, bitSign] <;> grind
+  have hPt : nestPvec R t (s + 1) true = -At := by
+    rw [nestPvec_eq_explicit R t (s + 1) true]
+    simp [At, bitSign] <;> grind
+  rw [hPf, hPt]
+  simp only [bf, bt, nestTermAsc]
+  grind
+
+theorem nestF_eq_pvec_false (R : Type) [CommRing R] (t : R) (r : Nat) (hr : 3 <= r) :
+    nestF R t r = nestPvec R t (r - 2) false * (1 - t) := by
+  obtain ⟨s, rfl⟩ : ∃ s, r = s + 3 := ⟨r - 3, by omega⟩
+  rw [nestF_eq_contract_s R t s]
+  have hsub : s + 3 - 2 = s + 1 := by omega
+  rw [hsub]
+  simp only [nestTermAsc]
+  grind
+
+theorem nestF_eq_matrix (R : Type) [CommRing R] (t : R) (r : Nat) (hr : 3 <= r) :
+    nestF R t r =
+      dotVec (rowMul (rowMul (nestV0 t) (nestM1 t)) (Mat2.pow (nestM3 t) (r - 3))) (nestW t) := by
+  rw [nestF_eq_pvec_false R t r hr]
+  have hr2 : r - 2 = (r - 3) + 1 := by omega
+  rw [hr2]
+  have hp := congrArg Prod.fst (nestPvec_vec_pow R t (r - 3))
+  have hfst : nestPvec R t ((r - 3) + 1) false =
+      (rowMul (rowMul (nestV0 t) (nestM1 t)) (Mat2.pow (nestM3 t) (r - 3))).1 := by
+    simpa [vecOfFun] using hp
+  rw [hfst]
+  simp [dotVec, nestW]
+  grind
+
+/-- Exact closed form at `r = 3` (`m = 6`): `F_3(t) = -t (t - 1)^2`. -/
+theorem nestF_closed_three (R : Type) [CommRing R] (t : R) :
+    nestF R t 3 = -(t * (t - 1) ^ 2) := by
+  rw [nestF_eq_matrix R t 3 (by omega), show 3 - 3 = 0 by omega,
+      pow_zero_mat, rowMul_one, nestV0_mul_M1]
+  unfold dotVec nestW
+  simp only
+  grind
+
+/-- Exact closed form for all `r ≥ 4` (`m ≥ 7`): `F_r(t) = -t^2 (t - 1)^(r - 2)`. -/
+theorem nestF_closed_ge4 (R : Type) [CommRing R] (t : R) (r : Nat) (hr : 4 <= r) :
+    nestF R t r = -(t ^ 2 * (t - 1) ^ (r - 2)) := by
+  rw [nestF_eq_matrix R t r (by omega), nestM3_pow t (r - 3) (by omega), nestV0_mul_M1]
+  unfold dotVec rowMul scaleMat nestM3 nestW
+  simp only
+  have hexp : r - 2 = (r - 3 - 1) + 1 + 1 := by omega
+  rw [hexp, Semiring.pow_succ (t - 1) ((r - 3 - 1) + 1), Semiring.pow_succ (t - 1) (r - 3 - 1)]
+  grind
+
+theorem nestFirstAsc_le_one (a b : Bool) : nestFirstAsc a b ≤ 1 := by
+  unfold nestFirstAsc; split <;> omega
+
+theorem nestMidAsc_le_one (a : Bool) : nestMidAsc a ≤ 1 := by
+  unfold nestMidAsc; split <;> omega
+
+theorem nestTermAsc_le_one (a b : Bool) : nestTermAsc a b ≤ 1 := by
+  unfold nestTermAsc; split <;> omega
+
+theorem nestPrefixExp_le : (n : Nat) -> (g : Fin n -> Bool) -> nestPrefixExp n g ≤ n
+  | 0, _ => by simp [nestPrefixExp]
+  | 1, _ => by simp [nestPrefixExp]
+  | 2, g => by
+      unfold nestPrefixExp
+      have h := nestFirstAsc_le_one (g ⟨0, by omega⟩) (g ⟨1, by omega⟩)
+      omega
+  | m + 3, g => by
+      unfold nestPrefixExp
+      have ih := nestPrefixExp_le (m + 2) (fun i : Fin (m + 2) => g (Fin.castSucc i))
+      have hm := nestMidAsc_le_one (g (Fin.castSucc (Fin.last (m + 1))))
+      omega
+
+theorem nestCycleExp_le (r : Nat) (hr : 3 <= r) (eps : Fin r -> Bool) :
+    nestCycleExp r eps ≤ r + 1 := by
+  obtain ⟨s, rfl⟩ : ∃ s, r = s + 3 := ⟨r - 3, by omega⟩
+  have hpre := nestPrefixExp_le (s + 2) (fun i : Fin (s + 2) => eps (Fin.castSucc i))
+  have hterm := nestTermAsc_le_one
+    (eps (Fin.castSucc (Fin.last (s + 1)))) (eps (Fin.last (s + 2)))
+  have hcyc : nestCycleExp (s + 3) eps =
+      nestPrefixExp (s + 2) (fun i : Fin (s + 2) => eps (Fin.castSucc i)) +
+      nestTermAsc (eps (Fin.castSucc (Fin.last (s + 1)))) (eps (Fin.last (s + 2))) := rfl
+  omega
+
+theorem nestFdual_eq_inv {K : Type} [Field K] (t : K) (ht : t ≠ 0)
+    (r : Nat) (hr : 3 <= r) :
+    nestFdual K t r = t ^ (r + 1) * nestF K t⁻¹ r := by
+  unfold nestFdual nestF
+  have hterm : ∀ eps : Fin r -> Bool,
+      t ^ (r + 1 - nestCycleExp r eps) = t ^ (r + 1) * (t⁻¹) ^ (nestCycleExp r eps) := by
+    intro eps
+    exact (pow_mul_inv_pow_eq t ht (r + 1) (nestCycleExp r eps)
+      (nestCycleExp_le r hr eps)).symm
+  calc altSum K r (fun eps => t ^ (r + 1 - nestCycleExp r eps))
+      = altSum K r (fun eps => t ^ (r + 1) * (t⁻¹) ^ (nestCycleExp r eps)) := by
+        apply altSum_congr; intro eps; exact hterm eps
+    _ = t ^ (r + 1) * altSum K r (fun eps => (t⁻¹) ^ (nestCycleExp r eps)) := by
+        rw [altSum_mul_left]
+
+theorem nestS_eq_field {K : Type} [Field K] (t : K) (ht : t ≠ 0)
+    (r : Nat) (hr : 3 <= r) :
+    nestS K t r = nestF K t r + t ^ (r + 1) * nestF K t⁻¹ r := by
+  unfold nestS
+  rw [nestFdual_eq_inv t ht r hr]
+
+theorem neg_one_pow_add_two (R : Type) [CommRing R] (n : Nat) :
+    (-1 : R) ^ (n + 2) = (-1 : R) ^ n := by
+  rw [pow_add_comm R (-1) n 2]
+  have h2 : (-1 : R) ^ 2 = 1 := by
+    rw [show (2 : Nat) = 1 + 1 from rfl, pow_add_comm R (-1) 1 1, pow_one_comm]
+    grind
+  rw [h2, Semiring.mul_one]
+
+/-- Exact symmetric sum at `r = 3` (`m = 6`): `S_3(t) = -2t(t - 1)^2`. -/
+theorem nestS_closed_three {K : Type} [Field K] (t : K) (ht : t ≠ 0) :
+    nestS K t 3 = -(2 * t * (t - 1) ^ 2) := by
+  rw [nestS_eq_field t ht 3 (by omega), nestF_closed_three K t, nestF_closed_three K t⁻¹,
+      inv_sub_one_pow t ht 2]
+  have hinv3 : (t⁻¹) * (t⁻¹) ^ 2 = (t⁻¹) ^ 3 := by
+    rw [show (3 : Nat) = 1 + 2 by omega, pow_add_comm K (t⁻¹) 1 2, pow_one_comm]
+  have hmain := pow_mul_inv_pow_eq t ht 4 3 (by omega)
+  have hexp : 4 - 3 = 1 := by omega
+  rw [hexp, pow_one_comm] at hmain
+  have h2 : (-1 : K) ^ 2 = 1 := by
+    rw [show (2 : Nat) = 1 + 1 from rfl, pow_add_comm K (-1) 1 1, pow_one_comm]
+    grind
+  have hl : t ^ (3 + 1) * (-(t⁻¹ * ((-1) ^ 2 * (t - 1) ^ 2 * (t⁻¹) ^ 2))) =
+      -((t ^ 4 * (t⁻¹) ^ 3) * ((-1) ^ 2 * (t - 1) ^ 2)) := by
+    rw [← hinv3]
+    have h4 : (3 : Nat) + 1 = 4 := rfl
+    rw [h4]
+    grind
+  rw [hl, hmain, h2]
+  grind
+
+/-- Exact symmetric sum for ALL `r ≥ 4` (`m ≥ 7`):
+`S_r(t) = -t (t - 1)^(r - 2) (t + (-1)^r)`. -/
+theorem nestS_closed_ge4 {K : Type} [Field K] (t : K) (ht : t ≠ 0)
+    (r : Nat) (hr : 4 <= r) :
+    nestS K t r = -(t * (t - 1) ^ (r - 2) * (t + (-1) ^ r)) := by
+  rw [nestS_eq_field t ht r (by omega), nestF_closed_ge4 K t r hr,
+      nestF_closed_ge4 K t⁻¹ r hr, inv_sub_one_pow t ht (r - 2)]
+  have hinvr : (t⁻¹) ^ 2 * (t⁻¹) ^ (r - 2) = (t⁻¹) ^ r := by
+    rw [← pow_add_comm K (t⁻¹) 2 (r - 2)]
+    have hsum : 2 + (r - 2) = r := by omega
+    rw [hsum]
+  have hmain := pow_mul_inv_pow_eq t ht (r + 1) r (by omega)
+  have hexp : r + 1 - r = 1 := by omega
+  rw [hexp, pow_one_comm] at hmain
+  have hneg : (-1 : K) ^ (r - 2) = (-1 : K) ^ r := by
+    have h := neg_one_pow_add_two K (r - 2)
+    have hr' : (r - 2) + 2 = r := by omega
+    rw [hr'] at h
+    exact h.symm
+  have hl : t ^ (r + 1) * (-((t⁻¹) ^ 2 * ((-1) ^ (r - 2) * (t - 1) ^ (r - 2) * (t⁻¹) ^ (r - 2)))) =
+      -((t ^ (r + 1) * (t⁻¹) ^ r) * ((-1) ^ (r - 2) * (t - 1) ^ (r - 2))) := by
+    rw [← hinvr]
+    grind
+  rw [hl, hmain, hneg]
+  grind
+
+/-! ### Universal field nonvanishing (holds over `ℂ` and every field with `2 ≠ 0`, no order axioms needed) -/
+
+theorem neg_one_pow_ring_cases (R : Type) [CommRing R] (r : Nat) :
+    (-1 : R) ^ r = 1 ∨ (-1 : R) ^ r = -1 := by
+  induction r with
+  | zero => left; rw [Semiring.pow_zero]
+  | succ r ih =>
+      rw [Semiring.pow_succ]
+      rcases ih with h | h
+      · right; rw [h]; grind
+      · left; rw [h]; grind
+
+theorem neg_one_pow_ring_odd (R : Type) [CommRing R] (r : Nat) (hodd : r % 2 = 1) :
+    (-1 : R) ^ r = -1 := by
+  have hr : r = 2 * (r / 2) + 1 := by omega
+  rw [hr]
+  clear hr hodd
+  induction (r / 2) with
+  | zero => rw [show 2 * 0 + 1 = 1 by omega, pow_one_comm]
+  | succ k ih =>
+      rw [show 2 * (k + 1) + 1 = (2 * k + 1) + 2 by omega, neg_one_pow_add_two, ih]
+
+/-- Over ANY field `K` with `2 ≠ 0` (in particular `ℂ`), `nestS K t 3 ≠ 0`
+whenever `t ∉ {0, 1}`. -/
+theorem nestS_ne_zero_three_field {K : Type} [Field K] (h2 : (2 : K) ≠ 0)
+    (t : K) (h0 : t ≠ 0) (h1 : t ≠ 1) :
+    nestS K t 3 ≠ 0 := by
+  rw [nestS_closed_three t h0]
+  have htm : t - 1 ≠ 0 := by intro h; apply h1; grind
+  have hprod : 2 * t * (t - 1) ^ 2 ≠ 0 :=
+    mul_ne_zero_field (mul_ne_zero_field h2 h0) (pow_ne_zero_field htm 2)
+  intro hneg
+  apply hprod
+  grind
+
+/-- Over ANY field `K` (no characteristic or order restriction), for every `r ≥ 4`,
+`nestS K t r ≠ 0` whenever `t ∉ {0, 1, -1}`. -/
+theorem nestS_ne_zero_ge4_field {K : Type} [Field K]
+    (r : Nat) (hr : 4 <= r) (t : K) (h0 : t ≠ 0) (h1 : t ≠ 1) (hm1 : t ≠ -1) :
+    nestS K t r ≠ 0 := by
+  rw [nestS_closed_ge4 t h0 r hr]
+  have htm : t - 1 ≠ 0 := by intro h; apply h1; grind
+  have hlast : t + (-1 : K) ^ r ≠ 0 := by
+    rcases neg_one_pow_ring_cases K r with hp | hp
+    · rw [hp]; intro h; apply hm1; grind
+    · rw [hp]; intro h; apply h1; grind
+  have hprod : t * (t - 1) ^ (r - 2) * (t + (-1) ^ r) ≠ 0 :=
+    mul_ne_zero_field (mul_ne_zero_field h0 (pow_ne_zero_field htm (r - 2))) hlast
+  intro hneg
+  apply hprod
+  grind
+
+/-- Even-cycle strengthening (`m = r + 3` even, i.e., odd `r ≥ 3`): over ANY field `K`
+with `2 ≠ 0`, `nestS K t r ≠ 0` whenever `t ∉ {0, 1}` (even `t = -1` does not vanish!). -/
+theorem nestS_ne_zero_odd_r_field {K : Type} [Field K] (h2 : (2 : K) ≠ 0)
+    (r : Nat) (hr : 3 <= r) (hodd : r % 2 = 1) (t : K) (h0 : t ≠ 0) (h1 : t ≠ 1) :
+    nestS K t r ≠ 0 := by
+  by_cases h3 : r = 3
+  · subst h3
+    exact nestS_ne_zero_three_field h2 t h0 h1
+  · have hr4 : 4 <= r := by omega
+    rw [nestS_closed_ge4 t h0 r hr4, neg_one_pow_ring_odd K r hodd]
+    have htm : t - 1 ≠ 0 := by intro h; apply h1; grind
+    have hlast : t + (-1 : K) ≠ 0 := by intro h; apply h1; grind
+    have hprod : t * (t - 1) ^ (r - 2) * (t + (-1 : K)) ≠ 0 :=
+      mul_ne_zero_field (mul_ne_zero_field h0 (pow_ne_zero_field htm (r - 2))) hlast
+    intro hneg
+    apply hprod
+    grind
+
+/-- Universal nonvanishing for ALL `r ≥ 3` over ANY field `K` with `2 ≠ 0`
+(including `ℂ`): `t ∉ {0, 1, -1} → nestS K t r ≠ 0`. -/
+theorem nestS_ne_zero_all_r_field {K : Type} [Field K] (h2 : (2 : K) ≠ 0)
+    (r : Nat) (hr : 3 <= r) (t : K) (h0 : t ≠ 0) (h1 : t ≠ 1) (hm1 : t ≠ -1) :
+    nestS K t r ≠ 0 := by
+  by_cases h3 : r = 3
+  · subst h3
+    exact nestS_ne_zero_three_field h2 t h0 h1
+  · exact nestS_ne_zero_ge4_field r (by omega) t h0 h1 hm1
+
+/-- Common nonzero extraction factor `y₀^(n - k) * (t₀ - 1)^2` in Lemma `lem:four`
+over any field `K` (including `ℂ`) whenever `y₀ ≠ 0` and `t₀ ≠ 1`. -/
+theorem extraction_factor_ne_zero_field {K : Type} [Field K]
+    (y0 t0 : K) (hy0 : y0 ≠ 0) (ht1 : t0 ≠ 1) (d : Nat) :
+    y0 ^ d * (t0 - 1) ^ 2 ≠ 0 := by
+  have htm : t0 - 1 ≠ 0 := by intro h; apply ht1; grind
+  exact mul_ne_zero_field (pow_ne_zero_field hy0 d) (pow_ne_zero_field htm 2)
+
+/-! ### Algebraic Bézout identity for the alternative two-family proof (Remark) -/
+
+/-- Exact polynomial Bézout identity in any commutative ring for odd `r = 2q + 1 ≥ 5`. -/
+theorem bezout_identity_odd {R : Type} [CommRing R] (t : R) (q : Nat) (hq : 2 <= q) :
+    (t - 1) * (-(t * (t - 1) ^ (q + 1) * (t ^ (q - 1) + (-1) ^ (q + 1)))) +
+      t * (t * (t - 1) ^ (q + 2) * (t ^ (q - 2) + (-1) ^ q)) =
+    (-1) ^ q * t * (t - 1) ^ (q + 2) * (t + 1) := by
+  have hq1 : q - 1 = (q - 2) + 1 := by omega
+  have hp1 : t ^ (q - 1) = t ^ (q - 2) * t := by
+    rw [hq1, Semiring.pow_succ]
+  have hp2 : (t - 1) ^ (q + 2) = (t - 1) ^ (q + 1) * (t - 1) := by
+    rw [show q + 2 = (q + 1) + 1 by omega, Semiring.pow_succ]
+  have hsgn : (-1 : R) ^ (q + 1) = -((-1 : R) ^ q) := by
+    rw [Semiring.pow_succ]
+    grind
+  rw [hp1, hp2, hsgn]
+  grind
+
+/-- Exact polynomial Bézout identity in any commutative ring for even `r = 2q ≥ 4`. -/
+theorem bezout_identity_even {R : Type} [CommRing R] (t : R) (q : Nat) (hq : 2 <= q) :
+    (t - 1) * (t * (t - 1) ^ q * (t ^ (q - 1) + (-1) ^ q)) +
+      t * (-(t * (t - 1) ^ (q + 1) * (t ^ (q - 2) + (-1) ^ (q + 1)))) =
+    (-1) ^ q * t * (t - 1) ^ (q + 1) * (t + 1) := by
+  have hq1 : q - 1 = (q - 2) + 1 := by omega
+  have hp1 : t ^ (q - 1) = t ^ (q - 2) * t := by
+    rw [hq1, Semiring.pow_succ]
+  have hp2 : (t - 1) ^ (q + 1) = (t - 1) ^ q * (t - 1) := by
+    rw [Semiring.pow_succ]
+  have hsgn : (-1 : R) ^ (q + 1) = -((-1 : R) ^ q) := by
+    rw [Semiring.pow_succ]
+    grind
+  rw [hp1, hp2, hsgn]
+  grind

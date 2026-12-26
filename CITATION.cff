@@ -1,0 +1,39 @@
+cff-version: 1.2.0
+title: "Yaqubi–Mirzavaziri Eulerian Block Graphs"
+message: "If you use this proof, Lean 4 formalization, or verification suite, please cite this repository."
+type: software
+authors:
+  - family-names: Bijwe
+    given-names: Pranav
+repository-code: "https://github.com/pranavbijwe/yaqubi-mirzavaziri-eulerian-block-graphs"
+license: MIT
+version: "2.0.0"
+date-released: "2026-12-26"
+abstract: >-
+  Complete resolution of Open Question 1 of D. Yaqubi and M. Mirzavaziri
+  (arXiv:2612.39302v1) for all complex t_0 in C \ {0, 1, -1} and all nonzero
+  complex y_0 in C \ {0}, proved via a single universal nested coordinate family
+  with a rank-1 transfer matrix, together with standalone zero-Mathlib Lean 4
+  formalization of the algebraic and chord-induction pillars and an exact
+  integer/SymPy verification suite.
+keywords:
+  - graph-supported permutations
+  - Eulerian-Stirling polynomials
+  - excedances
+  - block graphs
+  - inclusion-exclusion
+  - transfer matrix
+  - Lean 4
+references:
+  - type: article
+    title: "Excedances of graph-supported permutations and the order of the vertices"
+    authors:
+      - family-names: Yaqubi
+        given-names: Daniel
+      - family-names: Mirzavaziri
+        given-names: Madjid
+    year: 2026
+    identifiers:
+      - type: other
+        value: "arXiv:2612.39302v1"
+        description: "arXiv preprint"
